@@ -29,7 +29,7 @@ void handle_signal(int) { g_stop.store(true); }
 struct CliOptions {
     std::string source;
     std::string onnx_path;
-    std::string output_path{"output_tracked.mp4"};
+    std::string output_path{"output/output_tracked.mp4"};
     std::string config_path{"configs/camera_calibration.yaml"};
     bool offline_mode{false};
 };
