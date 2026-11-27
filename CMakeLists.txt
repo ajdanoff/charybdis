@@ -49,6 +49,7 @@ add_library(traffic_core STATIC
     src/homography_estimator.cpp
     src/onnx_detector.cpp
     src/sort_tracker.cpp
+    src/telemetry_exporter.cpp
 )
 
 target_include_directories(traffic_core
@@ -89,3 +90,17 @@ target_link_libraries(test_traffic_core
 
 include(GoogleTest)
 gtest_discover_tests(test_traffic_core)
+
+add_executable(test_telemetry_exporter
+    tests/test_telemetry_exporter.cpp
+)
+
+target_link_libraries(test_telemetry_exporter
+    PRIVATE
+        traffic_core
+        GTest::gtest
+        GTest::gtest_main
+)
+
+include(GoogleTest)
+gtest_discover_tests(test_telemetry_exporter)

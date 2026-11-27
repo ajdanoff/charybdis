@@ -1,6 +1,7 @@
 #include <atomic>
 #include <chrono>
 #include <csignal>
+#include <cstdint>
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
@@ -10,6 +11,7 @@
 #include <opencv2/videoio.hpp>
 #include <sstream>
 #include <string>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -18,6 +20,7 @@
 #include "homography_estimator.hpp"
 #include "onnx_detector.hpp"
 #include "sort_tracker.hpp"
+#include "telemetry_exporter.hpp"
 #include "types.hpp"
 
 namespace {
@@ -31,6 +34,7 @@ struct CliOptions {
     std::string onnx_path;
     std::string output_path{"output/output_tracked.mp4"};
     std::string config_path{"configs/camera_calibration.yaml"};
+    std::string telemetry_path{"output/telemetry.json"};
     bool offline_mode{false};
 };
 
@@ -45,6 +49,8 @@ CliOptions parse_cli(int argc, char** argv) {
             options.offline_mode = true;
         } else if (argument == "--config" && i + 1 < argc) {
             options.config_path = argv[++i];
+        } else if (argument == "--telemetry-json" && i + 1 < argc) {
+            options.telemetry_path = argv[++i];
         } else {
             positional.push_back(argument);
         }
@@ -111,6 +117,8 @@ int main(int argc, char** argv) {
     std::signal(SIGINT, handle_signal);
 
     const CliOptions options = parse_cli(argc, argv);
+
+    traffic::TelemetryCollector telemetry;
 
     const traffic::CameraCalibrationConfig camera_config =
         traffic::load_camera_config(options.config_path);
@@ -212,7 +220,11 @@ int main(int argc, char** argv) {
 
         traffic::FramePacket packet = std::move(*packet_optional);
 
-        if (!speed_estimator && !packet.image.empty()) {
+        if (!speed_estimator) {
+            if (packet.image.empty()) {
+                continue;
+            }
+
             image_points_px =
                 camera_config.resolve_image_points_px(packet.image.size());
 
@@ -220,7 +232,8 @@ int main(int argc, char** argv) {
                 image_points_px, camera_config.world_points_m, camera_config.ema_alpha);
         }
 
-        if (!writer_initialized && !packet.image.empty()) {
+        if (!writer_initialized && !packet.image.empty() &&
+            !options.output_path.empty()) {
             const std::filesystem::path output_path(options.output_path);
 
             if (output_path.has_parent_path()) {
@@ -282,6 +295,8 @@ int main(int argc, char** argv) {
                                       traffic::Clock::now() - start_time)
                                       .count();
 
+        telemetry.record_frame(packet.frame_id, packet.capture_ts, latency_ms, tracks);
+
         draw_overlay(packet.image, camera_config.camera_name, image_points_px, tracks,
                      latency_ms, options.offline_mode);
 
@@ -302,6 +317,19 @@ int main(int argc, char** argv) {
     }
 
     capture_thread.join();
+
+    std::string telemetry_error;
+
+    const bool telemetry_saved =
+        telemetry.write_atomic_json(options.telemetry_path, camera_config.camera_name,
+                                    options.offline_mode ? "offline" : "realtime",
+                                    frame_queue.dropped_count(), &telemetry_error);
+
+    if (!telemetry_saved) {
+        std::cerr << "Failed to save telemetry JSON: " << telemetry_error << "\n";
+    } else {
+        std::cout << "Saved telemetry JSON to: " << options.telemetry_path << "\n";
+    }
 
     if (writer.isOpened()) {
         writer.release();

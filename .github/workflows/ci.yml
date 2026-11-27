@@ -43,7 +43,19 @@ jobs:
       - name: Run synthetic smoke test
         run: |
           mkdir -p output
-          ./build/traffic_tracker --offline --config configs/camera_calibration.yaml
+          run: |
+          ./build/traffic_tracker \
+            --offline \
+            --config configs/camera_calibration.yaml \
+            --telemetry-json output/telemetry.json \
+            "" \
+            "" \
+            output/output_tracked.mp4
+      
+      - name: Validate telemetry JSON
+        run: |
+          test -s output/telemetry.json
+          python3 -m json.tool output/telemetry.json > /dev/null
         
       - name: Upload smoke test output
         uses: actions/upload-artifact@v4
