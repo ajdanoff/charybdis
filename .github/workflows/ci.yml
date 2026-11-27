@@ -1,0 +1,57 @@
+name: C++ CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build & Test (Debian Trixie + OpenCV 4.10)
+    runs-on: ubuntu-latest
+
+    container:
+      image: debian:trixie-slim
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            git \
+            libopencv-dev \
+            libgtest-dev \
+          && rm -rf /var/lib/apt/lists/*
+
+      - name: Configure CMake
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build targets
+        run: cmake --build build -j"$(nproc)"
+
+      - name: Run unit tests (ctest)
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Run synthetic smoke test
+        run: |
+          ./build/traffic_tracker \
+            --offline \
+            --config configs/camera_calibration.yaml \
+            "" \
+            "" \
+            output/output_tracked.mp4
+      
+      - name: Upload smoke test output
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-output
+          path: output/output_tracked.mp4
+          if-no-files-found: error

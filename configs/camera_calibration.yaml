@@ -1,0 +1,24 @@
+%YAML:1.0
+
+camera_name: "pk_ave_traffic_cam_01"
+
+calibration_image_size:
+  width: 1280
+  height: 720
+
+image_points_norm:
+  - [0.15625, 0.97222]
+  - [0.84375, 0.97222]
+  - [0.67188, 0.50000]
+  - [0.32813, 0.50000]
+
+world_points_m:
+  - [-4.0, 6.0]
+  - [4.0, 6.0]
+  - [4.0, 42.0]
+  - [-4.0, 42.0]
+
+ema_alpha: 0.35
+tracker_max_age: 15
+tracker_min_hits: 2
+tracker_iou_threshold: 0.30
