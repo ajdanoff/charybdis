@@ -42,13 +42,9 @@ jobs:
 
       - name: Run synthetic smoke test
         run: |
-          ./build/traffic_tracker \
-            --offline \
-            --config configs/camera_calibration.yaml \
-            "" \
-            "" \
-            output/output_tracked.mp4
-      
+          mkdir -p output
+          ./build/traffic_tracker --offline --config configs/camera_calibration.yaml
+        
       - name: Upload smoke test output
         uses: actions/upload-artifact@v4
         with:
