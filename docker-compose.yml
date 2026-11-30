@@ -1,0 +1,141 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: traffic-postgres
+
+    environment:
+      POSTGRES_USER: traffic
+      POSTGRES_PASSWORD: traffic
+      POSTGRES_DB: traffic_analytics
+
+    ports:
+      - "5433:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U traffic -d traffic_analytics"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: traffic-redis
+
+    ports:
+      - "6379:6379"
+
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+
+    container_name: traffic-migrate
+
+    command:
+      [
+        "alembic",
+        "upgrade",
+        "head"
+      ]
+
+    environment:
+      TRAFFIC_DATABASE_URL: postgresql+psycopg://traffic:traffic@postgres:5432/traffic_analytics
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+
+    container_name: traffic-api
+
+    ports:
+      - "8000:8000"
+
+    environment:
+      TRAFFIC_DATABASE_URL: postgresql+psycopg://traffic:traffic@postgres:5432/traffic_analytics
+      TRAFFIC_REDIS_URL: redis://redis:6379/0
+      TRAFFIC_RQ_QUEUE_NAME: traffic_cv
+
+      TRAFFIC_STORAGE_DIR: /app/data
+      TRAFFIC_CONFIGS_DIR: /app/configs
+
+      TRAFFIC_CPP_BINARY: /usr/local/bin/traffic_tracker
+      TRAFFIC_YOLO_MODEL_PATH: /app/models/yolov8n.onnx
+
+      TRAFFIC_MAX_UPLOAD_SIZE_MB: 500
+      TRAFFIC_JOB_TIMEOUT_SECONDS: 3600
+
+    volumes:
+      - ./models:/app/models:ro
+      - ./configs:/app/configs:ro
+      - shared_data:/app/data
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+
+    container_name: traffic-worker
+
+    command:
+      [
+        "python",
+        "-m",
+        "web.worker_entrypoint"
+      ]
+
+    environment:
+      TRAFFIC_DATABASE_URL: postgresql+psycopg://traffic:traffic@postgres:5432/traffic_analytics
+      TRAFFIC_REDIS_URL: redis://redis:6379/0
+      TRAFFIC_RQ_QUEUE_NAME: traffic_cv
+
+      TRAFFIC_STORAGE_DIR: /app/data
+      TRAFFIC_CONFIGS_DIR: /app/configs
+
+      TRAFFIC_CPP_BINARY: /usr/local/bin/traffic_tracker
+      TRAFFIC_YOLO_MODEL_PATH: /app/models/yolov8n.onnx
+
+      TRAFFIC_MAX_UPLOAD_SIZE_MB: 500
+      TRAFFIC_JOB_TIMEOUT_SECONDS: 3600
+
+    volumes:
+      - ./models:/app/models:ro
+      - ./configs:/app/configs:ro
+      - shared_data:/app/data
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:
+  shared_data:

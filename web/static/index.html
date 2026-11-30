@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="ru" class="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Realtime Traffic Homography Tracker</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        html,
+        body {
+            min-height: 100%;
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+
+        .kpi-card {
+            background-color: rgba(30, 41, 59, 0.6);
+            border: 1px solid #334155;
+            border-radius: 0.75rem;
+            padding: 1rem;
+        }
+
+        .kpi-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #f8fafc;
+        }
+
+        .kpi-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #94a3b8;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 260px;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen">
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur">
+        <div class="mx-auto max-w-7xl px-6 py-4 flex items-center justify-between">
+            <div>
+                <h1 class="text-xl font-bold text-slate-100">
+                    Realtime Traffic Homography Tracker
+                </h1>
+
+                <p class="text-xs text-slate-400 mt-1">
+                    Загрузка видео, BEV-трекинг, оценка скорости и телеметрия
+                </p>
+            </div>
+
+            <a href="/docs" target="_blank"
+                class="px-3 py-1.5 rounded-md border border-slate-700 text-sm text-slate-300 hover:bg-slate-800">
+                API Docs
+            </a>
+        </div>
+    </header>
+
+    <main class="mx-auto max-w-7xl px-6 py-8">
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-1 space-y-6">
+                <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+                    <h2 class="text-lg font-semibold text-slate-100">
+                        Загрузить видео
+                    </h2>
+
+                    <p class="text-xs text-slate-400 mt-1">
+                        Выберите локальный файл или укажите URL видеопотока.
+                    </p>
+
+                    <form id="uploadForm" class="mt-5 space-y-4" enctype="multipart/form-data">
+                        <div>
+                            <label for="videoFile" class="block text-xs font-medium text-slate-300 mb-1">
+                                Видеофайл
+                            </label>
+
+                            <input id="videoFile" name="file" type="file" accept=".mp4,.avi,.mov,.mkv,.mts"
+                                class="w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 file:mr-3 file:rounded file:border-0 file:bg-slate-700 file:px-3 file:py-1.5 file:text-slate-200" />
+                        </div>
+
+                        <div>
+                            <label for="streamUrl" class="block text-xs font-medium text-slate-300 mb-1">
+                                URL видеопотока
+                            </label>
+
+                            <input id="streamUrl" name="stream_url" type="text" placeholder="rtsp://camera.local/stream"
+                                class="w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 placeholder-slate-500" />
+                        </div>
+
+                        <div>
+                            <label for="userComment" class="block text-xs font-medium text-slate-300 mb-1">
+                                Комментарий пользователя
+                            </label>
+
+                            <textarea id="userComment" name="user_comment" rows="3"
+                                placeholder="Например: плотный городской трафик в зимних условиях"
+                                class="w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200 placeholder-slate-500"></textarea>
+                        </div>
+
+                        <div>
+                            <label for="configName" class="block text-xs font-medium text-slate-300 mb-1">
+                                Конфигурация камеры
+                            </label>
+
+                            <input id="configName" name="config_name" type="text" value="camera_calibration.yaml"
+                                class="w-full rounded-md border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-200" />
+                        </div>
+
+                        <label class="flex items-center gap-2 text-sm text-slate-300">
+                            <input id="offlineMode" type="checkbox" checked
+                                class="h-4 w-4 rounded border-slate-600 bg-slate-800" />
+
+                            Offline-обработка
+                        </label>
+
+                        <button id="submitBtn" type="submit"
+                            class="w-full rounded-md bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-60">
+                            Загрузить и запустить анализ
+                        </button>
+                    </form>
+                </div>
+
+                <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-lg font-semibold text-slate-100">
+                            Последние задачи
+                        </h2>
+
+                        <button onclick="refreshAll()" class="text-xs text-slate-400 hover:text-slate-200">
+                            Обновить
+                        </button>
+                    </div>
+
+                    <div id="jobsList" class="mt-4 space-y-3 max-h-[420px] overflow-y-auto">
+                        <p class="text-slate-500">
+                            Загрузка...
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2 space-y-6">
+                <div id="emptyState" class="rounded-xl border border-slate-800 bg-slate-900/60 p-10 text-center">
+                    <h2 class="text-lg font-semibold text-slate-200">
+                        Аналитика пока не выбрана
+                    </h2>
+
+                    <p class="text-sm text-slate-400 mt-2">
+                        Загрузите видео, запустите задачу и откройте завершённый результат.
+                    </p>
+                </div>
+
+                <div id="analyticsPanel" class="hidden space-y-6">
+                    <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+                        <div class="flex items-start justify-between gap-4">
+                            <div class="min-w-0">
+                                <h2 id="resultTitle" class="text-lg font-semibold text-slate-100 truncate">
+                                    Результат анализа
+                                </h2>
+
+                                <p id="resultComment" class="text-xs text-slate-400 mt-1">
+                                    Комментарий не указан
+                                </p>
+                            </div>
+
+                            <a id="downloadBtn" href="#" target="_blank"
+                                class="shrink-0 rounded-md border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800">
+                                Скачать MP4
+                            </a>
+                        </div>
+
+                        <video id="resultVideo" controls preload="metadata"
+                            class="mt-4 w-full rounded-lg border border-slate-800 bg-black"></video>
+                    </div>
+
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div class="kpi-card">
+                            <p class="kpi-label">Уникальные треки</p>
+
+                            <p id="kpiTracks" class="kpi-value mt-1">
+                                0
+                            </p>
+                        </div>
+
+                        <div class="kpi-card">
+                            <p class="kpi-label">Средняя скорость</p>
+
+                            <p id="kpiAvgSpeed" class="kpi-value mt-1">
+                                0.0 км/ч
+                            </p>
+                        </div>
+
+                        <div class="kpi-card">
+                            <p class="kpi-label">Максимальная скорость</p>
+
+                            <p id="kpiMaxSpeed" class="kpi-value mt-1">
+                                0.0 км/ч
+                            </p>
+                        </div>
+
+                        <div class="kpi-card">
+                            <p class="kpi-label">P95 latency</p>
+
+                            <p id="kpiLatency" class="kpi-value mt-1">
+                                0.0 мс
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+                        <h3 class="text-sm font-semibold text-slate-200">
+                            Скорость по трекам
+                        </h3>
+
+                        <div class="chart-container mt-4">
+                            <canvas id="speedChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+                        <h3 class="text-sm font-semibold text-slate-200">
+                            Траектории в BEV
+                        </h3>
+
+                        <div class="chart-container mt-4">
+                            <canvas id="trajectoryChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="border-t border-slate-800 bg-slate-900/80">
+        <div class="mx-auto max-w-7xl px-6 py-4 text-xs text-slate-500">
+            Realtime Traffic Homography Tracker • FastAPI + RQ + PostgreSQL + C++/OpenCV
+        </div>
+    </footer>
+
+    <script src="/static/app.js"></script>
+</body>
+
+</html>
