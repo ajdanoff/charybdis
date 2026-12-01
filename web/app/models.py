@@ -16,6 +16,20 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
+from .p2p.models.registry import (  # noqa: F401
+    DatasetShard,
+    NodeStatus,
+    P2PNode,
+    RoundStatus,
+    TrainingRound,
+    TrainingRoundParticipant,
+    TrainingRoundShard,
+    UserAccount,
+)
+from .p2p.models.vlm_jobs import (  # noqa: F401
+    VlmAnalysisJob,
+    VlmJobStatus,
+)
 
 
 def utcnow() -> datetime:
