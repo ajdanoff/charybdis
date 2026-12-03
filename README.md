@@ -1,6 +1,6 @@
 # Charybdis
 
-![CI](https://github.com/ajdanoff/real-time-traffic-homography-tracker/actions/workflows/ci.yml/badge.svg?branch=main)
+![CI](https://github.com/ajdanoff/charybdis/actions/workflows/ci.yml/badge.svg?branch=main)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)
 ![OpenCV](https://img.shields.io/badge/OpenCV-4.10-green)
 ![Docker](https://img.shields.io/badge/Docker-multi--stage-blue)
