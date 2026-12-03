@@ -3,9 +3,6 @@ from collections.abc import AsyncGenerator
 
 import pytest
 import pytest_asyncio
-from app import models  # noqa: F401
-from app.database import Base, get_async_session, get_db
-from app.main import app
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import (
@@ -15,6 +12,10 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+
+from web.app import models  # noqa: F401
+from web.app.database import Base, get_async_session, get_db
+from web.app.main import app
 
 SYNC_TEST_DATABASE_URL = "sqlite+pysqlite:///:memory:"
 

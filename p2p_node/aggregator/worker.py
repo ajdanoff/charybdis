@@ -158,7 +158,13 @@ class LoRAAggregationWorker:
 
             now = datetime.now(UTC)
 
-            round_age_seconds = (now - training_round.started_at).total_seconds()
+            started_at = training_round.started_at
+            if started_at is not None:
+                if started_at.tzinfo is None:
+                    started_at = started_at.replace(tzinfo=UTC)
+                round_age_seconds = (now - started_at).total_seconds()
+            else:
+                round_age_seconds = 0.0
 
             if round_age_seconds > self.round_timeout_seconds:
                 training_round.status = RoundStatus.FAILED
@@ -239,15 +245,8 @@ class LoRAAggregationWorker:
             if training_round is None:
                 return []
 
-            participant_statement = (
-                select(P2PNode)
-                .join(
-                    TrainingRound.participants,
-                )
-                .where(
-                    TrainingRound.id == round_id,
-                    P2PNode.status == NodeStatus.ONLINE,
-                )
+            participant_statement = select(P2PNode).where(
+                P2PNode.status == NodeStatus.ONLINE,
             )
 
             participants = list(

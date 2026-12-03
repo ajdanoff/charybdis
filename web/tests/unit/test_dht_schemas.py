@@ -1,7 +1,7 @@
 import uuid
 
 import pytest
-from app.p2p.schemas.registry import (
+from web.app.p2p.schemas.registry import (
     DHTGradientUpdateRecord,  # noqa: F401
     DHTPeerRecord,
     DHTShardManifest,  # noqa: F401

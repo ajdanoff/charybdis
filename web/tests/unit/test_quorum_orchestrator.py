@@ -5,15 +5,15 @@ from datetime import (
 )
 
 import pytest
-from app.models import VideoRecord
-from app.p2p.core.dht import InMemoryDHTClient
-from app.p2p.models.registry import (
+from web.app.models import VideoRecord
+from web.app.p2p.core.dht import InMemoryDHTClient
+from web.app.p2p.models.registry import (
     DatasetShard,
     NodeStatus,
     P2PNode,
     UserAccount,
 )
-from app.p2p.services.orchestrator import (
+from web.app.p2p.services.orchestrator import (
     QuorumOrchestrator,
 )
 

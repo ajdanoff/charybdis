@@ -2,13 +2,13 @@ import json
 import uuid
 
 import pytest
-from app.p2p.core.dht import InMemoryDHTClient
-from app.p2p.models.registry import NodeStatus, P2PNode
-from app.p2p.schemas.registry import (
+from web.app.p2p.core.dht import InMemoryDHTClient
+from web.app.p2p.models.registry import NodeStatus, P2PNode
+from web.app.p2p.schemas.registry import (
     DHTGradientUpdateRecord,
     LoRACheckpointRecord,  # noqa: F401
 )
-from app.p2p.services.aggregator import (
+from web.app.p2p.services.aggregator import (
     AggregationError,
     Aggregator,
     InMemoryLoRAUpdateLoader,

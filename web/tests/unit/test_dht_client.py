@@ -1,8 +1,8 @@
 import uuid
 
 import pytest
-from app.p2p.core.dht import InMemoryDHTClient
-from app.p2p.schemas.registry import (
+from web.app.p2p.core.dht import InMemoryDHTClient
+from web.app.p2p.schemas.registry import (
     DHTPeerRecord,
     DHTShardManifest,  # noqa: F401
     LoRACheckpointRecord,

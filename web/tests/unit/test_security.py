@@ -1,5 +1,6 @@
 import pytest
-from app.p2p.core.security import (
+
+from web.app.p2p.core.security import (
     InvalidTokenError,
     TokenTypeMismatchError,
     create_access_token,

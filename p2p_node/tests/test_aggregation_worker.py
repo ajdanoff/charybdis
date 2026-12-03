@@ -15,21 +15,21 @@ from unittest.mock import (
 )
 
 import pytest
-from app.p2p.core.dht import InMemoryDHTClient
-from app.p2p.models.registry import (
+
+from p2p_node.aggregator.worker import (
+    LoRAAggregationWorker,
+)
+from web.app.p2p.core.dht import InMemoryDHTClient
+from web.app.p2p.models.registry import (
     NodeStatus,
     P2PNode,
     RoundStatus,
     TrainingRound,
     UserAccount,
 )
-from app.p2p.schemas.registry import (
+from web.app.p2p.schemas.registry import (
     DHTGradientUpdateRecord,
     LoRACheckpointRecord,
-)
-
-from p2p_node.aggregator.worker import (
-    LoRAAggregationWorker,
 )
 
 
@@ -183,7 +183,7 @@ async def test_worker_waits_for_insufficient_updates(
         node = await create_online_node(
             db,
             user,
-            "peer-1",
+            "12D3KooWPeer01",
         )
 
         training_round = await create_aggregating_round(
@@ -232,13 +232,13 @@ async def test_worker_aggregates_valid_updates(
         first_node = await create_online_node(
             db,
             user,
-            "peer-1",
+            "12D3KooWPeer01",
         )
 
         second_node = await create_online_node(
             db,
             user,
-            "peer-2",
+            "12D3KooWPeer02",
         )
 
         training_round = await create_aggregating_round(
@@ -264,18 +264,23 @@ async def test_worker_aggregates_valid_updates(
             ),
         )
 
+    def fake_aggregate(*, checkpoint_paths, weights, output_path, metadata=None):
+        output_path.write_bytes(b"fake-aggregated-safetensors")
+        return output_path
+
     with patch(
         "p2p_node.aggregator.worker.aggregate_lora_checkpoints",
-        new_callable=AsyncMock,
+        side_effect=fake_aggregate,
     ) as aggregate_mock:
-        aggregate_mock.return_value = tmp_path / "aggregated.safetensors"
 
         await worker._process_single_round(
             training_round.id,
         )
 
     async with async_session_factory() as db:
-        await db.refresh(training_round)
+
+        training_round = await db.get(TrainingRound, training_round.id)
+        assert training_round is not None
 
         assert training_round.status == RoundStatus.COMPLETED
 
@@ -287,7 +292,7 @@ async def test_worker_aggregates_valid_updates(
 
         assert len(ipfs.uploaded) == 1
 
-        aggregate_mock.assert_awaited_once()
+        aggregate_mock.assert_called_once()
 
         call_kwargs = aggregate_mock.call_args.kwargs
 
@@ -317,7 +322,7 @@ async def test_worker_ignores_round_with_existing_global_checkpoint(
         await create_online_node(
             db,
             user,
-            "peer-1",
+            "12D3KooWPeer01",
         )
 
         training_round = await create_aggregating_round(
@@ -418,7 +423,7 @@ async def test_worker_ignores_invalid_update(
         node = await create_online_node(
             db,
             user,
-            "peer-1",
+            "12D3KooWPeer01",
         )
 
         training_round = await create_aggregating_round(

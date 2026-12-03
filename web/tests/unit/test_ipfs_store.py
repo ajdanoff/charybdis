@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from app.p2p.core.ipfs_store import (
+from web.app.p2p.core.ipfs_store import (
     ArtifactUploadError,
     InvalidCIDError,
     KuboArtifactStore,

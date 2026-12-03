@@ -1,4 +1,4 @@
-from app.p2p.models.registry import (
+from web.app.p2p.models.registry import (
     NodeStatus,
     P2PNode,
     RoundStatus,

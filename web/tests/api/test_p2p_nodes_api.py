@@ -1,5 +1,5 @@
 import pytest
-from app.p2p.schemas.registry import NodeRegisterRequest
+from web.app.p2p.schemas.registry import NodeRegisterRequest
 from pydantic import ValidationError
 
 
