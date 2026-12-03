@@ -6,8 +6,14 @@ import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 
-from app.p2p.core.dht import BaseDHTClient
-from app.p2p.models.registry import (
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+)
+
+from web.app.p2p.core.dht import BaseDHTClient
+from web.app.p2p.models.registry import (
     DatasetShard,
     NodeStatus,
     P2PNode,
@@ -16,18 +22,13 @@ from app.p2p.models.registry import (
     TrainingRoundParticipant,
     TrainingRoundShard,
 )
-from app.p2p.schemas.registry import (
+from web.app.p2p.schemas.registry import (
     DHTGradientUpdateRecord,
     DHTPeerRecord,
     DHTShardManifest,
     DHTShardRecord,
     DHTTrainingRoundState,
     LoRACheckpointRecord,  # noqa: F401
-)
-from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import (
-    AsyncSession,
-    async_sessionmaker,
 )
 
 logger = logging.getLogger(__name__)

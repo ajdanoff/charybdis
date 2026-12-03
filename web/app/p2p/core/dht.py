@@ -8,7 +8,8 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 import aiohttp
-from app.p2p.schemas.registry import (
+
+from web.app.p2p.schemas.registry import (
     DHTGradientUpdateRecord,
     DHTPeerRecord,
     DHTShardManifest,

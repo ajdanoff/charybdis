@@ -136,6 +136,69 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  ipfs-kubo:
+    image: ipfs/kubo:v0.43.2
+    container_name: p2p-ipfs-sidecar
+    restart: unless-stopped
+
+    entrypoint: ["/bin/sh", "/usr/local/bin/init-ipfs.sh"]
+
+    volumes:
+      - ipfs_data:/data/ipfs
+      - ./p2p_node/ipfs/init.sh:/usr/local/bin/init-ipfs.sh:ro
+
+    ports:
+      - "4001:4001/tcp"
+      - "4001:4001/udp"
+      - "127.0.0.1:5001:5001"
+
+    healthcheck:
+      test: ["CMD", "ipfs", "id"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+          cpus: "1.5"
+
+  traffic-p2p-node:
+    build:
+      context: .
+      dockerfile: p2p_node/Dockerfile
+    container_name: p2p-node
+    restart: unless-stopped
+
+    depends_on:
+      ipfs-kubo:
+        condition: service_healthy
+      api:
+        condition: service_started
+
+    environment:
+      IPFS_RPC_URL: http://127.0.0.1:5001/api/v0
+      CONTROL_PLANE_URL: http://api:8000
+      TRAFFIC_NODE_TOKEN: ${TRAFFIC_NODE_TOKEN:-}
+      NODE_ENROLLMENT_TOKEN: ${NODE_ENROLLMENT_TOKEN:-}
+      NODE_ACCESS_TOKEN: ${NODE_ACCESS_TOKEN:-}
+    
+    volumes:
+    - hf_cache:/home/p2p/.cache/huggingface
+
+    network_mode: "service:ipfs-kubo"
+
+    deploy:
+      resources:
+        limits:
+          memory: 4g
+          cpus: "2.0"
+
+
 volumes:
   postgres_data:
   shared_data:
+  ipfs_data:
+  hf_cache:

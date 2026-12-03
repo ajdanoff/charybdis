@@ -10,9 +10,23 @@ from datetime import (
 )
 from typing import Annotated
 
-from app.database import get_async_session
-from app.models import VideoRecord
-from app.p2p.core.security import (
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Query,
+    status,
+)
+from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy import (
+    func,
+    select,
+)
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from web.app.database import get_async_session
+from web.app.models import VideoRecord
+from web.app.p2p.core.security import (
     InvalidTokenError,
     TokenTypeMismatchError,
     create_access_token,
@@ -23,7 +37,7 @@ from app.p2p.core.security import (
     hash_token_value,
     verify_password,
 )
-from app.p2p.models.registry import (
+from web.app.p2p.models.registry import (
     DatasetShard,
     NodeStatus,
     P2PNode,
@@ -31,7 +45,7 @@ from app.p2p.models.registry import (
     TrainingRound,
     UserAccount,
 )
-from app.p2p.schemas.registry import (
+from web.app.p2p.schemas.registry import (
     AccessTokenResponse,
     NetworkStatusResponse,
     NodeEnrollmentTokenResponse,
@@ -47,19 +61,6 @@ from app.p2p.schemas.registry import (
     VlmAnalyzeRequest,
     VlmAnalyzeResponse,
 )
-from fastapi import (
-    APIRouter,
-    Depends,
-    HTTPException,
-    Query,
-    status,
-)
-from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy import (
-    func,
-    select,
-)
-from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
 

@@ -8,9 +8,10 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from app.config import settings
 from jose import JWTError, jwt
 from passlib.context import CryptContext
+
+from web.app.config import settings
 
 
 class SecurityError(Exception):

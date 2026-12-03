@@ -49,7 +49,7 @@ async def create_online_node(
         peer_id=f"peer-{index:04d}",
         owner_id=user.id,
         node_token_hash=f"hash-{index}",
-        multiaddrs=[f"/ip4/127.0.0.1/tcp/" f"{31337 + index}"],
+        multiaddrs=[f"/ip4/127.0.0.1/tcp/" f"{31337 + index}"],  # noqa: ISC004
         status=NodeStatus.ONLINE,
         last_heartbeat=utcnow(),
         is_trusted=True,

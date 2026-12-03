@@ -6,16 +6,17 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from app.p2p.models.registry import (
-    NodeStatus,
-    RoundStatus,
-)
 from pydantic import (
     BaseModel,
     ConfigDict,
     EmailStr,
     Field,
     SecretStr,
+)
+
+from web.app.p2p.models.registry import (
+    NodeStatus,
+    RoundStatus,
 )
 
 # --- Auth ---

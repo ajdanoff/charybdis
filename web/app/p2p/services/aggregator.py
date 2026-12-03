@@ -17,18 +17,6 @@ from abc import ABC, abstractmethod
 from datetime import UTC, datetime
 from typing import Any
 
-from app.p2p.core.dht import BaseDHTClient
-from app.p2p.models.registry import (
-    NodeStatus,
-    P2PNode,
-    RoundStatus,
-    TrainingRound,
-    TrainingRoundParticipant,
-)
-from app.p2p.schemas.registry import (
-    DHTGradientUpdateRecord,
-    LoRACheckpointRecord,
-)
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PublicKey,
@@ -37,6 +25,19 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
+)
+
+from web.app.p2p.core.dht import BaseDHTClient
+from web.app.p2p.models.registry import (
+    NodeStatus,
+    P2PNode,
+    RoundStatus,
+    TrainingRound,
+    TrainingRoundParticipant,
+)
+from web.app.p2p.schemas.registry import (
+    DHTGradientUpdateRecord,
+    LoRACheckpointRecord,
 )
 
 logger = logging.getLogger(__name__)

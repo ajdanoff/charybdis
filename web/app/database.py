@@ -1,3 +1,10 @@
+import sys
+
+if __name__ == "web.app.database":
+    sys.modules.setdefault("app.database", sys.modules[__name__])
+elif __name__ == "app.database":
+    sys.modules.setdefault("web.app.database", sys.modules[__name__])
+
 from collections.abc import Generator
 
 from sqlalchemy import create_engine
@@ -24,7 +31,7 @@ SessionLocal = sessionmaker(
 
 
 class Base(DeclarativeBase):
-    pass
+    __table_args__ = {"extend_existing": True}  # noqa: RUF012
 
 
 def get_db() -> Generator[Session, None, None]:

@@ -49,7 +49,8 @@ WORKDIR /app
 
 RUN python3 -m venv /opt/venv
 
-ENV PATH="/opt/venv/bin:$PATH"
+ENV PATH="/opt/venv/bin:$PATH" \
+    PYTHONPATH="/app:/app/web"
 
 COPY web/requirements.txt ./requirements.txt
 
