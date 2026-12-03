@@ -39,6 +39,25 @@ class Settings(BaseSettings):
     job_result_ttl_seconds: PositiveInt = 86400
     job_failure_ttl_seconds: PositiveInt = 604800
 
+    jwt_secret_key: str = "change-me-in-local-development-only"
+
+    jwt_algorithm: str = "HS256"
+
+    jwt_issuer: str = "traffic-homography-tracker"
+    jwt_audience: str = "traffic-p2p"
+
+    access_token_expire_minutes: int = 30
+
+    refresh_token_expire_minutes: int = 60 * 24 * 7
+
+    node_enrollment_token_expire_minutes: int = 15
+
+    p2p_dht_backend: str = "memory"
+    p2p_kubo_rpc_url: str = "http://127.0.0.1:5001/api/v0"
+
+    ipfs_kubo_rpc_url: str = "http://127.0.0.1:5001/api/v0"
+    ipfs_timeout_seconds: int = 300
+
     @property
     def uploads_dir(self) -> Path:
         return self.storage_dir / "uploads"

@@ -1,4 +1,4 @@
-!#/usr/bin/bash
+#!/usr/bin/env bash
 
 # 0. Запуск всех сервисов и миграций
 docker compose up --build -d

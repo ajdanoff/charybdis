@@ -1,3 +1,10 @@
+import sys
+
+if __name__ == "web.app.database":
+    sys.modules.setdefault("app.database", sys.modules[__name__])
+elif __name__ == "app.database":
+    sys.modules.setdefault("web.app.database", sys.modules[__name__])
+
 from collections.abc import Generator
 
 from sqlalchemy import create_engine
@@ -24,7 +31,7 @@ SessionLocal = sessionmaker(
 
 
 class Base(DeclarativeBase):
-    pass
+    __table_args__ = {"extend_existing": True}  # noqa: RUF012
 
 
 def get_db() -> Generator[Session, None, None]:
@@ -34,3 +41,38 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+from collections.abc import AsyncGenerator
+
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+
+from .config import settings
+
+engine = create_async_engine(
+    settings.database_url,
+    echo=False,
+)
+
+AsyncSessionLocal = async_sessionmaker(
+    bind=engine,
+    autoflush=False,
+    autocommit=False,
+    expire_on_commit=False,
+)
+
+
+async def get_async_session() -> AsyncGenerator[
+    AsyncSession,
+    None,
+]:
+    async with AsyncSessionLocal() as session:
+        try:
+            yield session
+        except Exception:
+            await session.rollback()
+            raise

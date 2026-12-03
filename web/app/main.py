@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from .config import settings
 from .database import get_db
 from .models import AnalysisJob, VideoRecord
+from .p2p.api.routes import router as p2p_router
 from .queue import enqueue_analysis_job
 from .schemas import (
     JobCreateRequest,
@@ -55,6 +56,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.include_router(p2p_router)
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 

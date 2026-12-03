@@ -8,10 +8,12 @@ from sqlalchemy import engine_from_config, pool
 # Make project root importable when running Alembic locally
 sys.path.insert(0, os.path.abspath(os.path.join(os.getcwd(), ".")))
 
+from web.app import models  # noqa: F401
 from web.app.config import settings
 from web.app.database import Base
-from web.app.models import AnalysisJob, VideoRecord  # noqa: F401
+from web.app.p2p.models import registry  # noqa: F401
 
+target_metadata = Base.metadata
 config = context.config
 
 if config.config_file_name is not None:
