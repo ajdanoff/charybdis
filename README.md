@@ -1,368 +1,237 @@
-# Real-Time Traffic Homography Tracker (C++17)
+# Charybdis
 
 ![CI](https://github.com/ajdanoff/real-time-traffic-homography-tracker/actions/workflows/ci.yml/badge.svg?branch=main)
 ![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)
 ![OpenCV](https://img.shields.io/badge/OpenCV-4.10-green)
 ![Docker](https://img.shields.io/badge/Docker-multi--stage-blue)
 
-Многопоточный C++17 пайплайн видеоанализа дорожного трафика:
+## Real-Time Traffic Homography Engine & Decentralized P2P VLM LoRA Framework
 
-- Детекция транспортных средств через YOLO ONNX (`cv::dnn`)
-- Мультиобъектный трекинг: Kalman Filter + SORT, IoU association
-- Проекция позиций на дорожную плоскость через гомографию
-- Оценка скорости в км/ч с EMA-сглаживанием
-- Аннотированный видеовыход и per-frame latency telemetry
+**Charybdis** — гибридная платформа реального времени для видеоаналитики дорожного движения на C++17 (YOLOv8 ONNX, ByteTrack и проективная гомография) с асинхронным веб-контрол-плейном на FastAPI, PostgreSQL и Redis RQ, а также децентрализованным P2P-кластером воркеров на Kubo IPFS, Kademlia DHT и Federated LoRA / VLM.
 
-## Архитектура пайплайна
+## Архитектурная концепция
 
-```text
-Video / RTSP Stream (cv::VideoCapture)
-         │
-         ▼  [Producer Thread + Monotonic / FPS Timestamps]
-BoundedQueue<FramePacket>
-  ├─► push_drop_oldest()  ──► Realtime mode
-  └─► push_blocking()     ──► Offline mode (--offline)
-         │
-         ▼  [Consumer Thread]
-OnnxYoloDetector (OpenCV DNN, YOLO ONNX + NMS)
-         │
-         ▼
-SortTracker (Kalman Filter + IoU Association)
-         │
-         ▼
-HomographySpeedEstimator (3x3 Projective Transform + EMA Speed Filter)
-         │
-         ▼
-Annotated Video Output & Per-Frame Latency Telemetry
-```
+Подобно водовороту, Charybdis объединяет два вычислительных контура в единую систему:
 
-## Ключевые особенности
+- **Детерминированный Edge/CV-контур** (`charybdis-core`, C++17): принимает сырые видеопотоки, выполняет детекцию транспорта, многообъектный трекинг и пересчёт координат в метрическое пространство дороги (Bird's-Eye View) с минимальной задержкой.
+- **Децентрализованный P2P/ML-контур** (`charybdis-node` + Kubo IPFS): распределяет шарды телеметрии и кадров через Kademlia DHT, выполняет локальное дообучение LoRA-адаптеров (PEFT / safetensors) и агрегирует обновления в глобальную модель методом взвешенного FedAvg с криптографической верификацией Ed25519.
 
-### Разделение потоков захвата и обработки
+## Ключевые возможности
 
-`BoundedQueue<FramePacket>` создаётся с ёмкостью 8 кадров:
+### Детерминированное CV-ядро (C++17)
 
-```cpp
-traffic::BoundedQueue<traffic::FramePacket> frame_queue(/*max_size=*/8);
-```
+- Многопоточный пайплайн обработки видео: разделение захвата кадров, инференса и рендеринга через потокобезопасные очереди `BoundedQueue` с контролем памяти и backpressure.
+- Детекция и трекинг: инференс YOLOv8n через OpenCV DNN / ONNX Runtime и многообъектный трекинг ByteTrack с фильтрацией по классам транспорта и пешеходов.
+- Проективная геометрия: перевод экранных координат в метрические координаты дорожного полотна (BEV), расчёт мгновенной скорости в км/ч, интенсивности потока и детекция пересечения виртуальных линий и зон.
+- Два режима работы: headless-режим с экспортом телеметрии в JSON/CSV и аннотированного MP4 без X11/GUI, а также интерактивный режим с визуализацией траекторий.
 
-Режимы буферизации:
+### Веб-контрол-плейн и оркестратор
 
-| Режим | Метод | Поведение |
-|---|---|---|
-| Realtime | `push_drop_oldest()` | При переполнении очереди отбрасывается самый старый кадр |
-| Offline | `push_blocking()` | Producer блокируется, пока consumer не освободит место |
+- Асинхронная очередь задач: загрузка видео через REST API, фоновая обработка в воркерах Redis RQ, отслеживание прогресса, генерация отчётов и воспроизведение результатов в браузере.
+- Реестр P2P-узлов и безопасность: JWT-аутентификация пользователей, одноразовые enrollment token, привязка `peer_id` к владельцу, криптографическая верификация обновлений по Ed25519 и мониторинг активности узлов через heartbeat.
+- Оркестрация кворума: `QuorumOrchestrator` автоматически проверяет минимальное число онлайн-пиров и готовых датасет-шардов перед запуском раунда обучения.
 
-`--offline` включает offline/lossless режим. Без этого флага используется realtime-режим.
+### Децентрализованное обучение и инференс VLM
 
-### Детекция
+- Sidecar-транспорт на Kubo IPFS: контентно-адресуемое хранение датасет-шардов и LoRA-весов по CIDv1 (`bafy...`), поиск провайдеров и обмен метаданными через Kademlia DHT (`/p2p-train/...`) по локальному HTTP RPC (`/api/v0`).
+- Автономный демон P2P-воркера: ленивая загрузка базовой модели только на время локального раунда, обучение LoRA-адаптеров через PEFT, сохранение LoRA-тензоров в `.safetensors` и публикация update в IPFS/DHT.
+- Федеративная агрегация FedAvg: взвешенное усреднение participant LoRA updates в float32, публикация глобального чекпоинта раунда и обновление статуса training round в PostgreSQL.
 
-Если задан `onnx_path`, используется `OnnxYoloDetector` на OpenCV DNN:
-
-```cpp
-detector = std::make_unique<traffic::OnnxYoloDetector>(options.onnx_path);
-```
-
-Если `onnx_path` пустой, генерируется один synthetic detection — движущийся прямоугольник с `class_id = 2` и confidence `0.92`.
-
-### Трекинг
-
-`SortTracker` инициализируется параметрами из YAML:
-
-```cpp
-traffic::SortTracker tracker(
-    camera_config.tracker_max_age,
-    camera_config.tracker_min_hits,
-    camera_config.tracker_iou_threshold
-);
-```
-
-### Гомография и скорость
-
-Для первого непустого кадра вычисляются пиксельные координаты калибровочной трапеции:
-
-```cpp
-image_points_px = camera_config.resolve_image_points_px(packet.image.size());
-```
-
-Затем создаётся `HomographySpeedEstimator`:
-
-```cpp
-speed_estimator = std::make_unique<traffic::HomographySpeedEstimator>(
-    image_points_px,
-    camera_config.world_points_m,
-    camera_config.ema_alpha
-);
-```
-
-Для каждого трека вычисляется foot point — нижний центр bounding box:
-
-```cpp
-const cv::Point2f foot_point(
-    track.bbox.x + 0.5f * track.bbox.width,
-    track.bbox.y + track.bbox.height
-);
-```
-
-Foot point проецируется в мировые координаты, а скорость оценивается и сглаживается:
-
-```cpp
-track.world_pos_m = speed_estimator->pixel_to_world(foot_point);
-
-track.speed_kmh =
-    speed_estimator->update_and_estimate_speed(
-        track.track_id,
-        track.bbox,
-        packet.capture_ts
-    );
-```
-
-## Конфигурация камеры
-
-```yaml
-%YAML:1.0
-***
-camera_name: "pk_ave_traffic_cam_01"
-
-image_points_norm:
-  - [0.06, 0.94]
-  - [0.94, 0.94]
-  - [0.76, 0.46]
-  - [0.24, 0.46]
-
-world_points_m:
-  - [-4.0, 6.0]
-  - [4.0, 6.0]
-  - [4.0, 42.0]
-  - [-4.0, 42.0]
-
-ema_alpha: 0.35
-tracker_max_age: 15
-tracker_min_hits: 2
-tracker_iou_threshold: 0.30
-```
-
-## Интерфейс командной строки
+## Архитектура системы
 
 ```text
-traffic_tracker [source] [onnx_path] [output_path] [--offline] [--config path]
+                        ┌──────────────────────────────────────────────┐
+                        │      Charybdis Web UI & Control Plane        │
+                        │        (FastAPI + SQLAlchemy + Alembic)      │
+                        └───────────────┬──────────────┬───────────────┘
+                                        │              │
+                        ┌───────────────▼──┐        ┌──▼────────────────────────────┐
+                        │  Redis RQ Worker │        │       PostgreSQL 16           │
+                        │  (CV Pipeline)   │        │ (Videos, Jobs, P2P Registry,  │
+                        └───────┬──────────┘        │  TrainingRounds, VLM Jobs)    │
+                                │                   └──────────────▲────────────────┘
+                                ▼                                  │
+                        ┌──────────────────┐                       │ Registration /
+                        │  Charybdis Core  │                       │ Heartbeat /
+                        │  (C++17 Binary)  │                       │ Quorum Status
+                        │  YOLOv8 +        │                       │
+                        │  ByteTrack +     │                       │
+                        │  Homography      │                       │
+                        └──────────────────┘                       │
+                                                                   │
+┌──────────────────────────────────────────────────────────────────┴────────────────┐
+│                        Charybdis Worker Node (Host / Edge)                        │
+│                                                                                   │
+│  ┌───────────────────────────────────────┐    ┌────────────────────────────────┐  │
+│  │        traffic-p2p-node (Python)      │    │   p2p-ipfs-sidecar (Kubo)      │  │
+│  │  -  Lazy LoRA Trainer (PEFT / PyTorch) │◄──►│  -  Content-Addressed Store     │  │
+│  │  -  FedAvg Aggregator (safetensors)    │HTTP│    (CIDv1: shards & adapters)  │  │
+│  │  -  Ed25519 Update Signing             │RPC │  -  Kademlia DHT & libp2p Swarm │  │
+│  └───────────────────────────────────────┘    │    (TCP / QUIC / Relay)        │  │
+│                 (network_mode: "service:ipfs-kubo")                               │
+└───────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Аргументы
+## Структура репозитория
 
-| Аргумент | Тип | По умолчанию | Описание |
-|---|---|---|---|
-| `source` | positional string | пустая строка | Путь к видеофайлу или RTSP URL. Пустая строка включает synthetic frames. |
-| `onnx_path` | positional string | пустая строка | Путь к YOLO ONNX модели. Пустая строка включает synthetic detection. |
-| `output_path` | positional string | `output_tracked.mp4` | Путь к выходному MP4-видео. |
-| `--offline` | flag | выключен | Включает offline/lossless режим. |
-| `--config` | option + value | `configs/camera_calibration.yaml` | Путь к YAML конфигу камеры. |
+```text
+├── CMakeLists.txt              # Сборка C++17 ядра (charybdis-core) и GoogleTest
+├── include/ и src/             # C++17: YOLOv8, ByteTrack, Homography, BoundedQueue
+├── tests/                      # Unit-тесты C++17 (GoogleTest / CTest)
+├── configs/                    # Матрицы гомографии и конфигурации сцен
+├── web/
+│   ├── Dockerfile              # Multi-stage сборка C++17 binary и FastAPI runtime
+│   ├── app/
+│   │   ├── main.py             # Точка входа FastAPI
+│   │   ├── models.py           # Модели видео, задач и P2P-реестра
+│   │   └── p2p/                # Реестр нод, JWT/Ed25519, DHT client, Quorum, Aggregator
+│   └── tests/                  # Backend, API, integration и unit тесты
+├── migrations/                 # Alembic миграции
+├── p2p_node/
+│   ├── Dockerfile              # Образ автономного P2P-воркера
+│   ├── node_daemon.py          # P2P node daemon: Kubo RPC, lazy LoRA, heartbeat
+│   ├── aggregator/
+│   │   ├── fedavg.py           # Weighted FedAvg для LoRA safetensors
+│   │   └── worker.py           # Фоновый aggregator worker
+│   └── tests/                  # Unit и HTTP тесты воркера и FedAvg
+└── docker-compose.yml          # PostgreSQL, Redis, API, Worker, Kubo и P2P node
+```
 
-### Важное поведение
+## Быстрый старт
 
-- Если `source` пустой, генерируется 90 synthetic frames размером `1280x720`.
-- Если `onnx_path` пустой, детектор не создаётся и используется synthetic detection.
-- `output_path` имеет значение по умолчанию `output_tracked.mp4`.
-- Пустой `output_path` **не отключает** запись: `cv::VideoWriter::open("")` завершится ошибкой.
-- Выходной формат — MP4 с codec `mp4v`.
-- FPS берётся из видеофайла; если он некорректный, используется fallback `30.0`.
-- Для synthetic frames в realtime-режиме используется задержка 33 мс между кадрами.
-- Для synthetic frames в offline-режиме кадры отправляются без искусственной задержки.
-- `Ctrl+C` инициирует graceful shutdown через `SIGINT`.
-
-OpenCV `cv::VideoCapture` поддерживает открытие видеофайлов, устройств и IP-видеопотоков; `cv::VideoWriter::open()` принимает имя выходного файла, fourcc, FPS и размер кадра. [191][197][432]
-
-## Сборка и запуск
-
-### Локальная сборка
+### Запуск control plane
 
 ```bash
-sudo apt-get update && sudo apt-get install -y \
-    build-essential \
-    cmake \
-    libopencv-dev \
-    libgtest-dev
+docker compose up --build -d postgres redis migrate api worker
+```
 
+После запуска:
+
+```text
+Web UI: http://localhost:8000/
+Swagger UI: http://localhost:8000/docs
+```
+
+### Запуск Kubo IPFS sidecar
+
+```bash
+docker compose up -d ipfs-kubo
+```
+
+Kubo инициализируется с профилем `server`, открывает swarm-порты `4001/tcp` и `4001/udp`, а RPC `5001` доступен только на `127.0.0.1`.
+
+### Регистрация владельца P2P-ноды
+
+```bash
+RESPONSE=$(curl -s -X POST http://localhost:8000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"node-owner@example.com","username":"node_owner","password":"StrongPassword123"}')
+
+ACCESS_TOKEN=$(echo "$RESPONSE" | python3 -c "import sys, json; print(json.load(sys.stdin)['access_token'])")
+
+ENROLLMENT_TOKEN=$(echo "$RESPONSE" | python3 -c "import sys, json; print(json.load(sys.stdin)['node_enrollment_token'])")
+```
+
+### Запуск P2P-воркера
+
+```bash
+NODE_ACCESS_TOKEN="$ACCESS_TOKEN" \
+NODE_ENROLLMENT_TOKEN="$ENROLLMENT_TOKEN" \
+docker compose up -d --no-deps traffic-p2p-node
+```
+
+P2P node использует общий сетевой namespace с Kubo:
+
+```yaml
+network_mode: "service:ipfs-kubo"
+```
+
+Поэтому внутри контейнера доступен локальный RPC:
+
+```text
+http://127.0.0.1:5001/api/v0
+```
+
+### Проверка статуса
+
+```bash
+curl -s http://localhost:8000/p2p/status
+```
+
+## Переменные окружения
+
+| Переменная | Назначение |
+|---|---|
+| `NODE_ACCESS_TOKEN` | JWT access token владельца ноды для control plane |
+| `NODE_ENROLLMENT_TOKEN` | Одноразовый enrollment token |
+| `CONTROL_PLANE_URL` | Адрес FastAPI control plane |
+| `IPFS_RPC_URL` | Kubo RPC endpoint |
+| `BASE_MODEL_NAME` | Базовая модель для LoRA fine-tuning |
+| `NODE_WORK_DIR` | Локальная рабочая директория ноды |
+| `HEARTBEAT_INTERVAL_SEC` | Интервал heartbeat |
+| `POLL_INTERVAL_SEC` | Интервал опроса активных раундов |
+| `LOCAL_STEPS_PER_ROUND` | Число локальных оптимизационных шагов |
+| `BATCH_SIZE` | Размер батча |
+| `LEARNING_RATE` | Learning rate |
+| `CPU_DTYPE` | `float32` или `bfloat16` для CPU inference |
+
+## Federated LoRA flow
+
+1. Control plane создаёт `TrainingRound` и публикует dataset shard manifests в DHT.
+2. P2P node находит назначенный shard по своему `peer_id`.
+3. Node скачивает shard и базовые LoRA weights из IPFS.
+4. Node выполняет локальный LoRA training round.
+5. Node сохраняет только LoRA tensors в `.safetensors`.
+6. Node загружает update в IPFS и публикует `DHTGradientUpdateRecord` в DHT.
+7. Aggregator собирает валидные updates, выполняет weighted FedAvg и публикует global checkpoint.
+8. Control plane помечает round как `COMPLETED` и сохраняет aggregated CID и метрики.
+
+## Тестирование
+
+### C++17 core
+
+```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j"$(nproc)"
+cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
 
-### Подготовка YOLOv8n ONNX
+### Backend
 
 ```bash
-mkdir -p models
-
-python3 -c "from ultralytics import YOLO; YOLO('yolov8n.pt').export(format='onnx', imgsz=640, opset=12, simplify=True)"
-
-mv yolov8n.onnx models/
+docker compose run --rm \
+  -v "$(pwd)/web:/app/web" \
+  api \
+  sh -c "pip install -q -r /app/web/requirements-dev.txt && PYTHONPATH=/app/web pytest -v web/tests"
 ```
 
-## Примеры запуска
-
-### Видеофайл + YOLO
-
-```bash
-./build/traffic_tracker \
-  videos/traffic.mp4 \
-  models/yolov8n.onnx \
-  output/output_tracked.mp4 \
-  --offline \
-  --config configs/camera_calibration.yaml
-```
-
-### Видеофайл без детектора
-
-```bash
-./build/traffic_tracker \
-  videos/traffic.mp4 \
-  "" \
-  output/output_tracked.mp4 \
-  --offline \
-  --config configs/camera_calibration.yaml
-```
-
-### Synthetic frames + YOLO
-
-```bash
-./build/traffic_tracker \
-  "" \
-  models/yolov8n.onnx \
-  output/output_tracked.mp4 \
-  --offline \
-  --config configs/camera_calibration.yaml
-```
-
-### Synthetic frames без детектора
-
-```bash
-./build/traffic_tracker \
-  "" \
-  "" \
-  output/output_tracked.mp4 \
-  --offline \
-  --config configs/camera_calibration.yaml
-```
-
-### Realtime-режим для видеофайла
-
-```bash
-./build/traffic_tracker \
-  videos/traffic.mp4 \
-  models/yolov8n.onnx \
-  output/output_tracked.mp4 \
-  --config configs/camera_calibration.yaml
-```
-
-### RTSP-поток + YOLO
-
-```bash
-./build/traffic_tracker \
-  "rtsp://user:password@camera-ip:554/stream" \
-  models/yolov8n.onnx \
-  output/output_tracked.mp4 \
-  --config configs/camera_calibration.yaml
-```
-
-## Docker
-
-### Сборка
-
-```bash
-docker build -t realtime-traffic-tracker .
-```
-
-Во время build stage автоматически выполняются:
-
-- CMake configure;
-- компиляция;
-- unit-тесты через `ctest`.
-
-### Запуск на видеофайле
-
-```bash
-mkdir -p output
-
-docker run --rm \
-  -v "$(pwd)/videos:/app/videos:ro" \
-  -v "$(pwd)/models:/app/models:ro" \
-  -v "$(pwd)/output:/app/output" \
-  realtime-traffic-tracker \
-  videos/traffic.mp4 \
-  models/yolov8n.onnx \
-  output/output_tracked.mp4 \
-  --offline \
-  --config configs/camera_calibration.yaml
-```
-
-### Synthetic smoke test
-
-```bash
-mkdir -p output
-
-docker run --rm \
-  -v "$(pwd)/output:/app/output" \
-  realtime-traffic-tracker \
-  --offline \
-  --config configs/camera_calibration.yaml \
-  "" \
-  "" \
-  output/output_tracked.mp4
-```
-
-### RTSP-поток
+### P2P node и FedAvg
 
 ```bash
 docker run --rm \
-  --network host \
-  -v "$(pwd)/models:/app/models:ro" \
-  -v "$(pwd)/output:/app/output" \
-  realtime-traffic-tracker \
-  "rtsp://user:password@camera-ip:554/stream" \
-  models/yolov8n.onnx \
-  output/output_tracked.mp4 \
-  --config configs/camera_calibration.yaml
+  -v "$(pwd)/p2p_node:/app/p2p_node" \
+  -e PYTHONPATH=/app:/app/web \
+  realtime-traffic-homography-tracker-traffic-p2p-node \
+  sh -c "pip install -q -r /app/p2p_node/requirements-dev.txt && python -m pytest -v p2p_node/tests"
 ```
 
-## Телеметрия
+## Безопасность
 
-Каждые 15 кадров, если есть активный трек, в stdout выводится строка:
+- JWT access token передаётся как `Authorization: Bearer <token>`.
+- Enrollment token используется только при первичной регистрации P2P node.
+- `peer_id` привязывается к владельцу аккаунта.
+- Participant updates подписываются Ed25519 private key.
+- Control plane верифицирует signature, round ID, base weights CID и sample count.
+- IPFS RPC `5001` не публикуется наружу и доступен только на `127.0.0.1`.
 
-```text
-[Frame 15] Track #1 | World=(2.31m, 18.74m) | Speed=48.20 km/h | Latency=12.4 ms
-```
+## Текущее состояние
 
-После завершения работы выводится:
-
-```text
-Saved annotated video to: output/output_tracked.mp4
-Dropped frames: 0
-```
-
-`Dropped frames` показывает число кадров, отброшенных очередью в realtime-режиме.
-
-## CI
-
-CI использует Debian Trixie и OpenCV 4.10:
-
-```text
-.github/workflows/ci.yml
-```
-
-Workflow выполняет:
-
-- checkout репозитория;
-- установку build dependencies;
-- CMake configure;
-- сборку;
-- unit-тесты;
-- synthetic smoke test.
-
-## Дальнейшее развитие
-
-- Апгрейд ассоциации в `SortTracker` с жадного матчинга на венгерский алгоритм (Kuhn–Munkres).
-- Компенсация эго-движения камеры при съёмке с движущегося автомобиля.
-- Асинхронный экспорт телеметрии событий в PostgreSQL / SQLite.
-- Поддержка аппаратного ускорения инференса: CUDA / TensorRT / OpenVINO.
-- Поддержка нескольких камер и нескольких дорожных зон.
-- Визуализация BEV-проекций и heatmap плотности трафика.
+- C++17 CV pipeline: реализован.
+- FastAPI control plane: реализован.
+- PostgreSQL и Redis RQ: реализованы.
+- Kubo IPFS sidecar: реализован.
+- P2P node daemon: реализован.
+- FedAvg aggregator: реализован.
+- Ed25519 signing и verification: реализованы.
+- Quorum orchestration: реализована.
+- Тесты backend и P2P node: реализованы.
