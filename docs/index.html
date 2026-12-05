@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Charybdis Live Pilot</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --panel: #121a2e;
+      --border: #24314f;
+      --text: #e8edf7;
+      --muted: #9aa8c2;
+      --accent: #4ade80;
+      --warn: #fbbf24;
+      --error: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    main {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 30px;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0 0 28px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    input[type="text"],
+    input[type="file"],
+    select {
+      background: #0a1122;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 300px;
+    }
+
+    button {
+      background: #2563eb;
+      color: white;
+      border: 0;
+      border-radius: 9px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .secondary {
+      background: #1e293b;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+    }
+
+    .metric {
+      background: #0a1122;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .metric-label {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .metric-value {
+      margin-top: 8px;
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .status-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--muted);
+      display: inline-block;
+    }
+
+    .status-dot.online {
+      background: var(--accent);
+    }
+
+    .status-dot.offline {
+      background: var(--error);
+    }
+
+    pre {
+      margin: 0;
+      max-height: 320px;
+      overflow: auto;
+      background: #0a1122;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+
+    video {
+      width: 100%;
+      max-height: 520px;
+      border-radius: 10px;
+      background: black;
+      margin-top: 14px;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    footer {
+      margin-top: 28px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+
+    a {
+      color: #93c5fd;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Charybdis Live Pilot</h1>
+    <p class="subtitle">
+      Real-time traffic homography analytics · C++17 / FastAPI / Kubo IPFS / Federated LoRA
+    </p>
+
+    <section class="panel">
+      <div class="row">
+        <input
+          id="apiBaseInput"
+          type="text"
+          value="https://ajdanoff-charybdis.hf.space"
+          spellcheck="false"
+        >
+        <button id="pingBtn" class="secondary" type="button">
+          Ping /health &amp; /p2p/status
+        </button>
+        <a id="swaggerLink" href="https://ajdanoff-charybdis.hf.space/docs" target="_blank" rel="noopener">
+          OpenAPI docs
+        </a>
+      </div>
+
+      <div class="row" style="margin-top: 14px;">
+        <span id="backendDot" class="status-dot"></span>
+        <span id="backendStatusText">Waiting for backend probe...</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Upload &amp; process video</h2>
+
+      <div class="row">
+        <input id="videoFileInput" type="file" accept="video/*">
+        <select id="configSelect">
+          <option value="default">default</option>
+        </select>
+        <label>
+          <input id="offlineModeCheck" type="checkbox">
+          Offline mode
+        </label>
+      </div>
+
+      <div class="row" style="margin-top: 14px;">
+        <input
+          id="commentInput"
+          type="text"
+          placeholder="Optional user comment"
+        >
+        <button id="submitVideoBtn" type="button">
+          Upload &amp; run C++17 tracker
+        </button>
+      </div>
+
+      <pre id="execLog" style="margin-top: 16px;">Ready.</pre>
+    </section>
+
+    <section class="panel">
+      <h2>Tracked output &amp; telemetry</h2>
+
+      <div class="metrics">
+        <div class="metric">
+          <div class="metric-label">Unique tracks</div>
+          <div class="metric-value" id="mTracks">—</div>
+        </div>
+
+        <div class="metric">
+          <div class="metric-label">Avg / max speed, km/h</div>
+          <div class="metric-value" id="mSpeed">—</div>
+        </div>
+
+        <div class="metric">
+          <div class="metric-label">Avg / P95 latency, ms</div>
+          <div class="metric-value" id="mLatency">—</div>
+        </div>
+
+        <div class="metric">
+          <div class="metric-label">P2P cluster nodes</div>
+          <div class="metric-value" id="mP2pNodes">—</div>
+        </div>
+      </div>
+
+      <video
+        id="resultVideoPlayer"
+        class="hidden"
+        controls
+        playsinline
+      ></video>
+
+      <div class="row" style="margin-top: 14px;">
+        <a
+          id="downloadJsonBtn"
+          class="hidden"
+          href="#"
+          download="charybdis_telemetry.json"
+        >
+          Download telemetry.json
+        </a>
+      </div>
+
+      <pre id="jsonPreviewBox" style="margin-top: 14px;">
+Waiting for backend probe...
+      </pre>
+    </section>
+
+    <footer>
+      CHARYBDIS v0.5.0 ·
+      <a href="https://github.com/ajdanoff/charybdis" target="_blank" rel="noopener">GitHub</a> ·
+      <a href="https://huggingface.co/spaces/ajdanoff/charybdis" target="_blank" rel="noopener">Hugging Face</a>
+    </footer>
+  </main>
+
+  <script>
+    const apiBaseInput = document.getElementById("apiBaseInput");
+    const backendDot = document.getElementById("backendDot");
+    const backendStatusText = document.getElementById("backendStatusText");
+    const swaggerLink = document.getElementById("swaggerLink");
+    const execLog = document.getElementById("execLog");
+    const jsonPreviewBox = document.getElementById("jsonPreviewBox");
+    const submitBtn = document.getElementById("submitVideoBtn");
+    const videoPlayer = document.getElementById("resultVideoPlayer");
+    const downloadJsonBtn = document.getElementById("downloadJsonBtn");
+
+    function getBaseUrl() {
+      return apiBaseInput.value.trim().replace(/\/+$/, "");
+    }
+
+    function logMsg(message) {
+      const timestamp = new Date().toLocaleTimeString();
+      execLog.textContent += `\n[${timestamp}] ${message}`;
+      execLog.scrollTop = execLog.scrollHeight;
+    }
+
+    async function probeBackend() {
+      const base = getBaseUrl();
+      swaggerLink.href = `${base}/docs`;
+
+      backendDot.className = "status-dot";
+      backendStatusText.textContent = "CONNECTING TO BACKEND...";
+
+      try {
+        const healthResponse = await fetch(`${base}/health`);
+
+        if (!healthResponse.ok) {
+          throw new Error(`HTTP ${healthResponse.status}`);
+        }
+
+        const p2pResponse = await fetch(`${base}/p2p/status`);
+        const p2pData = p2pResponse.ok
+          ? await p2pResponse.json()
+          : {};
+
+        backendDot.className = "status-dot online";
+        backendStatusText.textContent =
+          "ONLINE · C++17 + FASTAPI READY";
+
+        document.getElementById("mP2pNodes").textContent =
+          `${p2pData.online_nodes ?? 0} online / ${p2pData.total_nodes ?? 0} total`;
+
+        jsonPreviewBox.textContent = JSON.stringify(
+          p2pData,
+          null,
+          2,
+        );
+      } catch (error) {
+        backendDot.className = "status-dot offline";
+        backendStatusText.textContent =
+          "BACKEND UNREACHABLE / WAKING UP";
+
+        jsonPreviewBox.textContent =
+          `Could not reach ${base} (${error.message}).\n\n` +
+          "If the HF Space was asleep or is throttled by your ISP, " +
+          "wait 15 seconds and click “Ping /health & /p2p/status”.";
+      }
+    }
+
+    document
+      .getElementById("pingBtn")
+      .addEventListener("click", probeBackend);
+
+    submitBtn.addEventListener("click", async () => {
+      const fileInput = document.getElementById("videoFileInput");
+
+      if (!fileInput.files || fileInput.files.length === 0) {
+        alert("Please select a video file first.");
+        return;
+      }
+
+      const base = getBaseUrl();
+      const file = fileInput.files[0];
+
+      submitBtn.disabled = true;
+      videoPlayer.classList.add("hidden");
+      downloadJsonBtn.classList.add("hidden");
+      execLog.textContent = "";
+
+      logMsg(
+        `Uploading "${file.name}" ` +
+        `(${(file.size / 1024 / 1024).toFixed(2)} MB) ` +
+        `to ${base}/videos/upload...`,
+      );
+
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const comment = document
+          .getElementById("commentInput")
+          .value
+          .trim();
+
+        if (comment) {
+          formData.append("user_comment", comment);
+        }
+
+        const uploadResponse = await fetch(
+          `${base}/videos/upload`,
+          {
+            method: "POST",
+            body: formData,
+          },
+        );
+
+        if (!uploadResponse.ok) {
+          throw new Error(
+            `Upload failed (${uploadResponse.status}): ` +
+            await uploadResponse.text(),
+          );
+        }
+
+        const video = await uploadResponse.json();
+        logMsg(`Video uploaded. video_id = ${video.id}`);
+
+        const jobResponse = await fetch(`${base}/jobs`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            video_id: video.id,
+            config_name: document
+              .getElementById("configSelect")
+              .value,
+            offline_mode: document
+              .getElementById("offlineModeCheck")
+              .checked,
+          }),
+        });
+
+        if (!jobResponse.ok) {
+          throw new Error(
+            `Job creation failed (${jobResponse.status}): ` +
+            await jobResponse.text(),
+          );
+        }
+
+        const job = await jobResponse.json();
+        logMsg(
+          `Queued C++17 tracking job: job_id = ${job.id}. ` +
+          "Polling status...",
+        );
+
+        let completedJob = null;
+
+        for (let attempt = 0; attempt < 180; attempt += 1) {
+          await new Promise((resolve) =>
+            setTimeout(resolve, 1500),
+          );
+
+          const pollResponse = await fetch(
+            `${base}/jobs/${job.id}`,
+          );
+
+          if (!pollResponse.ok) {
+            continue;
+          }
+
+          const polledJob = await pollResponse.json();
+
+          if (polledJob.status === "completed") {
+            completedJob = polledJob;
+            break;
+          }
+
+          if (polledJob.status === "failed") {
+            throw new Error(
+              `C++17 tracker failed: ` +
+              (polledJob.error_message || "unknown error"),
+            );
+          }
+        }
+
+        if (!completedJob) {
+          throw new Error(
+            "Job timed out after 270 seconds.",
+          );
+        }
+
+        logMsg(
+          "Processing completed! Fetching tracked video " +
+          "and telemetry...",
+        );
+
+        const [summaryResponse, telemetryResponse] =
+          await Promise.all([
+            fetch(`${base}/videos/${video.id}/summary`),
+            fetch(`${base}/videos/${video.id}/telemetry`),
+          ]);
+
+        const summaryData = summaryResponse.ok
+          ? await summaryResponse.json()
+          : {};
+
+        const telemetryData = telemetryResponse.ok
+          ? await telemetryResponse.json()
+          : {};
+
+        const summary = summaryData.summary || {};
+
+        document.getElementById("mTracks").textContent =
+          summary.unique_tracks ??
+          summary.total_tracks ??
+          "—";
+
+        document.getElementById("mSpeed").textContent =
+          `${
+            summary.avg_speed_kmh != null
+              ? Number(summary.avg_speed_kmh).toFixed(1)
+              : "—"
+          } / ${
+            summary.max_speed_kmh != null
+              ? Number(summary.max_speed_kmh).toFixed(1)
+              : "—"
+          }`;
+
+        document.getElementById("mLatency").textContent =
+          `${
+            summary.avg_latency_ms != null
+              ? Number(summary.avg_latency_ms).toFixed(1)
+              : "—"
+          } / ${
+            summary.p95_latency_ms != null
+              ? Number(summary.p95_latency_ms).toFixed(1)
+              : "—"
+          }`;
+
+        videoPlayer.src =
+          `${base}/videos/${video.id}/result`;
+        videoPlayer.classList.remove("hidden");
+
+        const telemetryJson = JSON.stringify(
+          telemetryData,
+          null,
+          2,
+        );
+
+        jsonPreviewBox.textContent =
+          telemetryJson.slice(0, 12000);
+
+        const blob = new Blob(
+          [telemetryJson],
+          {
+            type: "application/json",
+          },
+        );
+
+        downloadJsonBtn.href =
+          URL.createObjectURL(blob);
+
+        downloadJsonBtn.download =
+          `charybdis_${video.id}_telemetry.json`;
+
+        downloadJsonBtn.classList.remove("hidden");
+
+        logMsg(
+          "Done! Tracked video and telemetry are ready.",
+        );
+      } catch (error) {
+        logMsg(`ERROR: ${error.message}`);
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    probeBackend();
+  </script>
+</body>
+</html>
